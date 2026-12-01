@@ -1,0 +1,113 @@
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kubevirt-disk-throttlegroups
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: disk-throttle-webhook
+  namespace: kubevirt-disk-throttlegroups
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: disk-throttle-webhook
+  namespace: kubevirt-disk-throttlegroups
+  labels:
+    app: disk-throttle-webhook
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: disk-throttle-webhook
+  template:
+    metadata:
+      labels:
+        app: disk-throttle-webhook
+    spec:
+      serviceAccountName: disk-throttle-webhook
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: webhook
+          image: disk-throttle-webhook:latest
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - containerPort: 8443
+              name: webhook
+              protocol: TCP
+          env:
+            - name: SIDECAR_IMAGE
+              value: disk-throttle-sidecar:latest
+            - name: POLICY_CONFIGMAP
+              value: disk-throttle-policies
+            - name: POLICY_NAMESPACE
+              value: openshift-cnv
+          volumeMounts:
+            - name: tls-certs
+              mountPath: /tmp/k8s-webhook-server/serving-certs
+              readOnly: true
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8081
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8081
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+      volumes:
+        - name: tls-certs
+          secret:
+            secretName: disk-throttle-webhook-tls
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: disk-throttle-webhook
+  namespace: kubevirt-disk-throttlegroups
+spec:
+  selector:
+    app: disk-throttle-webhook
+  ports:
+    - port: 443
+      targetPort: 8443
+      protocol: TCP
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingWebhookConfiguration
+metadata:
+  name: disk-throttle-webhook
+webhooks:
+  - name: disk-throttle-vmi.kubevirt.io
+    admissionReviewVersions: ["v1"]
+    sideEffects: None
+    clientConfig:
+      service:
+        name: disk-throttle-webhook
+        namespace: kubevirt-disk-throttlegroups
+        path: /mutate-vmi
+    rules:
+      - apiGroups: ["kubevirt.io"]
+        apiVersions: ["v1", "v1alpha3"]
+        operations: ["CREATE"]
+        resources: ["virtualmachineinstances"]
+    failurePolicy: Fail
+    reinvocationPolicy: IfNeeded

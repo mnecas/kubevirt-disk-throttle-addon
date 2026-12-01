@@ -1,0 +1,29 @@
+apiVersion: kubevirt.io/v1
+kind: VirtualMachine
+metadata:
+  name: my-vm
+spec:
+  running: true
+  template:
+    metadata:
+      annotations:
+        # Policies come from ConfigMap disk-throttle-policies in openshift-cnv.
+        # Bare name "gold" is equivalent to {"*":"gold"}.
+        kubevirt.io/disk-throttle: '{"*":"gold","datadisk":"fast"}'
+    spec:
+      domain:
+        devices:
+          disks:
+            - name: rootdisk
+              disk:
+                bus: virtio
+            - name: datadisk
+              disk:
+                bus: virtio
+      volumes:
+        - name: rootdisk
+          persistentVolumeClaim:
+            claimName: rootdisk
+        - name: datadisk
+          persistentVolumeClaim:
+            claimName: datadisk

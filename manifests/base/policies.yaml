@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: disk-throttle-policies
+  namespace: openshift-cnv
+data:
+  # Each key is a storage policy (flat limits). Reference from a VM with:
+  # kubevirt.io/disk-throttle: gold
+  # or kubevirt.io/disk-throttle: '{"*":"gold","datadisk":"fast"}'
+  gold: |
+    {"totalIopsSec":5000,"totalBytesSec":104857600}
+  fast: |
+    {"readIopsSec":1000,"writeIopsSec":500}

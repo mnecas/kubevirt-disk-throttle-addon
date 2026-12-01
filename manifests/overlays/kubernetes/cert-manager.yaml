@@ -1,0 +1,21 @@
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: disk-throttle-webhook-selfsigned
+  namespace: kubevirt-disk-throttlegroups
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: disk-throttle-webhook-tls
+  namespace: kubevirt-disk-throttlegroups
+spec:
+  secretName: disk-throttle-webhook-tls
+  dnsNames:
+    - disk-throttle-webhook.kubevirt-disk-throttlegroups.svc
+    - disk-throttle-webhook.kubevirt-disk-throttlegroups.svc.cluster.local
+  issuerRef:
+    name: disk-throttle-webhook-selfsigned
+    kind: Issuer
