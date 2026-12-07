@@ -97,13 +97,16 @@ var _ = Describe("VMI Mutating Webhook", func() {
 		Expect(resolved).To(ContainSubstring(`"*":"gold"`))
 	})
 
-	It("denies unknown policy and inline groups", func() {
+	It("denies unknown policy", func() {
 		Expect(handler.Handle(context.Background(), makeVMIRequest(map[string]string{
 			hook.Annotation: `{"*":"missing"}`,
 		})).Allowed).To(BeFalse())
+	})
 
-		Expect(handler.Handle(context.Background(), makeVMIRequest(map[string]string{
-			hook.Annotation: `{"groups":{"gold":{"totalIopsSec":1}},"disks":{"*":"gold"}}`,
-		})).Allowed).To(BeFalse())
+	It("accepts an already resolved annotation on reinvocation", func() {
+		resp := handler.Handle(context.Background(), makeVMIRequest(map[string]string{
+			hook.Annotation: `{"groups":{"gold":{"totalIopsSec":5000}},"disks":{"*":"gold"}}`,
+		}))
+		Expect(resp.Allowed).To(BeTrue())
 	})
 })

@@ -65,40 +65,43 @@ func (h *MutatingHandler) Handle(ctx context.Context, req admission.Request) adm
 		return admission.Allowed("no disk-throttle annotation")
 	}
 
-	disks, err := hook.ParseUser(raw)
-	if err != nil {
-		return admission.Denied(err.Error())
-	}
-
-	cm, err := h.policyConfigMap(ctx)
-	if err != nil {
-		return admission.Denied(err.Error())
-	}
-
-	groups := map[string]hook.Limits{}
-	for _, name := range disks {
-		if strings.TrimSpace(name) == "" {
-			return admission.Denied("invalid disk throttle annotation: empty policy name")
-		}
-		if _, ok := groups[name]; ok {
-			continue
-		}
-		policyRaw, ok := cm.Data[name]
-		if !ok || strings.TrimSpace(policyRaw) == "" {
-			return admission.Denied(fmt.Sprintf("disk throttle policy %q not found in ConfigMap %q", name, cm.Name))
-		}
-		limits, err := hook.ParseLimits(name, policyRaw)
+	// Skip resolve on reinvocation when groups are already present.
+	if _, err := hook.ParseResolved(raw); err != nil {
+		disks, err := hook.ParseUser(raw)
 		if err != nil {
 			return admission.Denied(err.Error())
 		}
-		groups[name] = limits
-	}
 
-	resolved, err := json.Marshal(&hook.Spec{Groups: groups, Disks: disks})
-	if err != nil {
-		return admission.Errored(http.StatusInternalServerError, err)
+		cm, err := h.policyConfigMap(ctx)
+		if err != nil {
+			return admission.Denied(err.Error())
+		}
+
+		groups := map[string]hook.Limits{}
+		for _, name := range disks {
+			if strings.TrimSpace(name) == "" {
+				return admission.Denied("invalid disk throttle annotation: empty policy name")
+			}
+			if _, ok := groups[name]; ok {
+				continue
+			}
+			policyRaw, ok := cm.Data[name]
+			if !ok || strings.TrimSpace(policyRaw) == "" {
+				return admission.Denied(fmt.Sprintf("disk throttle policy %q not found in ConfigMap %q", name, cm.Name))
+			}
+			limits, err := hook.ParseLimits(name, policyRaw)
+			if err != nil {
+				return admission.Denied(err.Error())
+			}
+			groups[name] = limits
+		}
+
+		resolved, err := json.Marshal(&hook.Spec{Groups: groups, Disks: disks})
+		if err != nil {
+			return admission.Errored(http.StatusInternalServerError, err)
+		}
+		annotations[hook.Annotation] = string(resolved)
 	}
-	annotations[hook.Annotation] = string(resolved)
 
 	sidecarImage := os.Getenv(envSidecarImage)
 	if sidecarImage == "" {
