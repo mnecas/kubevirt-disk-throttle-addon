@@ -15,9 +15,16 @@ oc annotate --overwrite -n openshift-cnv hco kubevirt-hyperconverged \
 oc apply -f https://github.com/openshift-cnv/kubevirt-disk-throttlegroups/releases/latest/download/disk-throttle-addon-openshift.yaml
 ```
 
-## Use
+## Policies
 
-Policies live in ConfigMap `disk-throttle-policies` (namespace `openshift-cnv`):
+ConfigMap `disk-throttle-policies` in `openshift-cnv`. Each key is a policy name; each value is JSON:
+
+| Field | Meaning |
+| --- | --- |
+| `totalIopsSec` | Total IOPS |
+| `readIopsSec` / `writeIopsSec` | Read or write IOPS |
+| `totalBytesSec` | Total bytes/sec |
+| `readBytesSec` / `writeBytesSec` | Read or write bytes/sec |
 
 ```yaml
 apiVersion: v1
@@ -58,10 +65,23 @@ spec:
                 bus: virtio
 ```
 
+- Same policy on several disks: they share one IOPS/bandwidth budget.
+- Different policies: each disk is limited on its own.
+- `*` is the default; a named disk overrides it. Unlisted disks (with no `*`) are unlimited. CD-ROMs are never throttled.
+
+## Limitations
+
+- **Hot-plug:** not throttled. Limits apply only to disks/LUNs present when the domain is defined. Restart the VM to reapply after hot-plug.
+- **LUN:** supported at define time; hot-plugged LUNs are not.
+- **Shared disks across VMs:** not coordinated. Limits are per VM. Two VMs on the same PVC each get their own budget.
+- **Existing `<iotune>`:** that disk is skipped. Libvirt cannot mix `iotune` and throttle filters.
+- **CD-ROM:** never throttled.
+- **Annotation / policy changes:** resolved at VMI create. Updating the annotation or ConfigMap does not change a running VM.
+- **Burst:** not supported.
+
 
 ## Uninstall
 
 ```sh
 oc delete -f https://github.com/openshift-cnv/kubevirt-disk-throttlegroups/releases/latest/download/disk-throttle-addon-openshift.yaml
-# or: make undeploy-openshift
 ```
