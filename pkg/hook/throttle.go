@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	Annotation      = "kubevirt.io/disk-throttle"
+	Annotation      = "addon.kubevirt.io/disk-throttle"
 	groupPrefix     = "kvth-"
 	userAliasPrefix = "ua-"
 )

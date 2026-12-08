@@ -51,8 +51,8 @@ spec:
   template:
     metadata:
       annotations:
-        kubevirt.io/disk-throttle: '{"*":"gold","datadisk":"fast"}'
-        # or a single policy for all disks: kubevirt.io/disk-throttle: gold
+        addon.kubevirt.io/disk-throttle: '{"*":"gold","datadisk":"fast"}'
+        # or a single policy for all disks: addon.kubevirt.io/disk-throttle: gold
     spec:
       domain:
         devices:

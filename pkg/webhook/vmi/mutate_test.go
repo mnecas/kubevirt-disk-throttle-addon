@@ -79,7 +79,7 @@ var _ = Describe("VMI Mutating Webhook", func() {
 		}))
 		Expect(resp.Allowed).To(BeTrue())
 
-		resolved := findPatchValue(resp, "/metadata/annotations/kubevirt.io~1disk-throttle").(string)
+		resolved := findPatchValue(resp, "/metadata/annotations/addon.kubevirt.io~1disk-throttle").(string)
 		Expect(resolved).To(ContainSubstring(`"totalIopsSec":5000`))
 
 		sidecarsRaw := findPatchValue(resp, "/metadata/annotations/hooks.kubevirt.io~1hookSidecars").(string)
@@ -93,7 +93,7 @@ var _ = Describe("VMI Mutating Webhook", func() {
 			hook.Annotation: `gold`,
 		}))
 		Expect(resp.Allowed).To(BeTrue())
-		resolved := findPatchValue(resp, "/metadata/annotations/kubevirt.io~1disk-throttle").(string)
+		resolved := findPatchValue(resp, "/metadata/annotations/addon.kubevirt.io~1disk-throttle").(string)
 		Expect(resolved).To(ContainSubstring(`"*":"gold"`))
 	})
 

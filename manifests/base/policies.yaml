@@ -5,8 +5,8 @@ metadata:
   namespace: openshift-cnv
 data:
   # Each key is a storage policy (flat limits). Reference from a VM with:
-  # kubevirt.io/disk-throttle: gold
-  # or kubevirt.io/disk-throttle: '{"*":"gold","datadisk":"fast"}'
+  # addon.kubevirt.io/disk-throttle: gold
+  # or addon.kubevirt.io/disk-throttle: '{"*":"gold","datadisk":"fast"}'
   gold: |
     {"totalIopsSec":5000,"totalBytesSec":104857600}
   fast: |
