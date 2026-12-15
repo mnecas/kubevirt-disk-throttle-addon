@@ -62,6 +62,41 @@ var _ = Describe("disk throttle", func() {
 		cdromEnd := strings.Index(s[cdromStart:], "</disk>")
 		Expect(s[cdromStart : cdromStart+cdromEnd]).NotTo(ContainSubstring("throttlefilter"))
 	})
+
+	It("parses and emits burst fields", func() {
+		limits, err := ParseLimits("burst", `{"totalBytesSec":1048576,"totalBytesSecMax":10485760,"totalBytesSecMaxLength":2}`)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(*limits.TotalBytesSecMax).To(Equal(uint64(10485760)))
+		Expect(*limits.TotalBytesSecMaxLength).To(Equal(uint64(2)))
+
+		_, err = ParseLimits("bad", `{"totalBytesSec":1048576,"totalBytesSecMax":0}`)
+		Expect(err).To(HaveOccurred())
+		_, err = ParseLimits("bad", `{"totalBytesSecMax":10485760}`)
+		Expect(err).To(HaveOccurred())
+		_, err = ParseLimits("bad", `{"totalBytesSec":1,"totalBytesSecMax":2,"readBytesSecMax":3}`)
+		Expect(err).To(HaveOccurred())
+
+		spec := &Spec{
+			Groups: map[string]Limits{
+				"burst": {
+					TotalBytesSec:          uint64Ptr(1048576),
+					TotalBytesSecMax:       uint64Ptr(10485760),
+					TotalBytesSecMaxLength: uint64Ptr(2),
+					TotalIopsSec:           uint64Ptr(50),
+					TotalIopsSecMax:        uint64Ptr(500),
+					TotalIopsSecMaxLength:  uint64Ptr(1),
+				},
+			},
+			Disks: map[string]string{"*": "burst"},
+		}
+		out, err := SetThrottleGroups([]byte(testDomainXML), spec)
+		Expect(err).NotTo(HaveOccurred())
+		s := string(out)
+		Expect(s).To(ContainSubstring("<total_bytes_sec_max>10485760</total_bytes_sec_max>"))
+		Expect(s).To(ContainSubstring("<total_bytes_sec_max_length>2</total_bytes_sec_max_length>"))
+		Expect(s).To(ContainSubstring("<total_iops_sec_max>500</total_iops_sec_max>"))
+		Expect(s).To(ContainSubstring("<total_iops_sec_max_length>1</total_iops_sec_max_length>"))
+	})
 })
 
 func uint64Ptr(v uint64) *uint64 { return &v }

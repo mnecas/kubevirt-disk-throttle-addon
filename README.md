@@ -25,6 +25,13 @@ ConfigMap `disk-throttle-policies` in `openshift-cnv`. Each key is a policy name
 | `readIopsSec` / `writeIopsSec` | Read or write IOPS |
 | `totalBytesSec` | Total bytes/sec |
 | `readBytesSec` / `writeBytesSec` | Read or write bytes/sec |
+| `totalIopsSecMax` / `readIopsSecMax` / `writeIopsSecMax` | Burst IOPS ceiling |
+| `totalBytesSecMax` / `readBytesSecMax` / `writeBytesSecMax` | Burst bytes/sec ceiling |
+| `totalIopsSecMaxLength` / `readIopsSecMaxLength` / `writeIopsSecMaxLength` | Burst IOPS window (seconds) |
+| `totalBytesSecMaxLength` / `readBytesSecMaxLength` / `writeBytesSecMaxLength` | Burst bytes window (seconds) |
+| `sizeIopsSec` | IOPS size accounting |
+
+Use `total*` or `read*`/`write*` for each category (sustained, max, and max length). At least one sustained limit is required. Burst fields are the same libvirt ones used by `<iotune>` / `<throttlegroup>`.
 
 ```yaml
 apiVersion: v1
@@ -37,6 +44,8 @@ data:
     {"totalIopsSec":5000,"totalBytesSec":104857600}
   fast: |
     {"readIopsSec":1000,"writeIopsSec":500}
+  bursty: |
+    {"totalBytesSec":1048576,"totalBytesSecMax":10485760,"totalBytesSecMaxLength":2}
 ```
 
 Annotate the VM under `spec.template.metadata.annotations` (`*` = default; named disks override):
@@ -77,8 +86,6 @@ spec:
 - **Existing `<iotune>`:** that disk is skipped. Libvirt cannot mix `iotune` and throttle filters.
 - **CD-ROM:** never throttled.
 - **Annotation / policy changes:** resolved at VMI create. Updating the annotation or ConfigMap does not change a running VM.
-- **Burst:** not supported.
-
 
 ## Uninstall
 

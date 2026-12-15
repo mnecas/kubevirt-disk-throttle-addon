@@ -11,3 +11,5 @@ data:
     {"totalIopsSec":5000,"totalBytesSec":104857600}
   fast: |
     {"readIopsSec":1000,"writeIopsSec":500}
+  bursty: |
+    {"totalBytesSec":1048576,"totalBytesSecMax":10485760,"totalBytesSecMaxLength":2}

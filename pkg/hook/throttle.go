@@ -22,6 +22,24 @@ type Limits struct {
 	TotalBytesSec *uint64 `json:"totalBytesSec,omitempty"`
 	ReadBytesSec  *uint64 `json:"readBytesSec,omitempty"`
 	WriteBytesSec *uint64 `json:"writeBytesSec,omitempty"`
+
+	// Burst ceiling (bytes/ops per second). Same fields as libvirt <iotune>/<throttlegroup>.
+	TotalIopsSecMax  *uint64 `json:"totalIopsSecMax,omitempty"`
+	ReadIopsSecMax   *uint64 `json:"readIopsSecMax,omitempty"`
+	WriteIopsSecMax  *uint64 `json:"writeIopsSecMax,omitempty"`
+	TotalBytesSecMax *uint64 `json:"totalBytesSecMax,omitempty"`
+	ReadBytesSecMax  *uint64 `json:"readBytesSecMax,omitempty"`
+	WriteBytesSecMax *uint64 `json:"writeBytesSecMax,omitempty"`
+
+	// Burst window length in seconds.
+	TotalIopsSecMaxLength  *uint64 `json:"totalIopsSecMaxLength,omitempty"`
+	ReadIopsSecMaxLength   *uint64 `json:"readIopsSecMaxLength,omitempty"`
+	WriteIopsSecMaxLength  *uint64 `json:"writeIopsSecMaxLength,omitempty"`
+	TotalBytesSecMaxLength *uint64 `json:"totalBytesSecMaxLength,omitempty"`
+	ReadBytesSecMaxLength  *uint64 `json:"readBytesSecMaxLength,omitempty"`
+	WriteBytesSecMaxLength *uint64 `json:"writeBytesSecMaxLength,omitempty"`
+
+	SizeIopsSec *uint64 `json:"sizeIopsSec,omitempty"`
 }
 
 // Spec is the resolved annotation: {"groups":{...},"disks":{...}}.
@@ -62,30 +80,56 @@ func ParseResolved(raw string) (*Spec, error) {
 }
 
 func ParseLimits(name, raw string) (Limits, error) {
+	dec := json.NewDecoder(strings.NewReader(raw))
+	dec.DisallowUnknownFields()
 	var limits Limits
-	if err := json.Unmarshal([]byte(raw), &limits); err != nil {
+	if err := dec.Decode(&limits); err != nil {
 		return Limits{}, fmt.Errorf("invalid disk throttle policy %q: %w", name, err)
 	}
-	vals := []*uint64{limits.TotalIopsSec, limits.ReadIopsSec, limits.WriteIopsSec,
-		limits.TotalBytesSec, limits.ReadBytesSec, limits.WriteBytesSec}
-	any := false
+	vals := []*uint64{
+		limits.TotalIopsSec, limits.ReadIopsSec, limits.WriteIopsSec,
+		limits.TotalBytesSec, limits.ReadBytesSec, limits.WriteBytesSec,
+		limits.TotalIopsSecMax, limits.ReadIopsSecMax, limits.WriteIopsSecMax,
+		limits.TotalBytesSecMax, limits.ReadBytesSecMax, limits.WriteBytesSecMax,
+		limits.TotalIopsSecMaxLength, limits.ReadIopsSecMaxLength, limits.WriteIopsSecMaxLength,
+		limits.TotalBytesSecMaxLength, limits.ReadBytesSecMaxLength, limits.WriteBytesSecMaxLength,
+		limits.SizeIopsSec,
+	}
+	sustained := false
+	for _, v := range vals[:6] {
+		if v != nil {
+			sustained = true
+			break
+		}
+	}
 	for _, v := range vals {
 		if v == nil {
 			continue
 		}
-		any = true
 		if *v == 0 {
 			return Limits{}, fmt.Errorf("invalid disk throttle policy %q: limit must be greater than zero", name)
 		}
 	}
-	if !any {
-		return Limits{}, fmt.Errorf("invalid disk throttle policy %q: has no limits", name)
+	if !sustained {
+		return Limits{}, fmt.Errorf("invalid disk throttle policy %q: has no sustained limits", name)
 	}
 	if limits.TotalIopsSec != nil && (limits.ReadIopsSec != nil || limits.WriteIopsSec != nil) {
 		return Limits{}, fmt.Errorf("invalid disk throttle policy %q: totalIopsSec conflicts with read/write iops", name)
 	}
 	if limits.TotalBytesSec != nil && (limits.ReadBytesSec != nil || limits.WriteBytesSec != nil) {
 		return Limits{}, fmt.Errorf("invalid disk throttle policy %q: totalBytesSec conflicts with read/write bytes", name)
+	}
+	if limits.TotalIopsSecMax != nil && (limits.ReadIopsSecMax != nil || limits.WriteIopsSecMax != nil) {
+		return Limits{}, fmt.Errorf("invalid disk throttle policy %q: totalIopsSecMax conflicts with read/write iops max", name)
+	}
+	if limits.TotalBytesSecMax != nil && (limits.ReadBytesSecMax != nil || limits.WriteBytesSecMax != nil) {
+		return Limits{}, fmt.Errorf("invalid disk throttle policy %q: totalBytesSecMax conflicts with read/write bytes max", name)
+	}
+	if limits.TotalIopsSecMaxLength != nil && (limits.ReadIopsSecMaxLength != nil || limits.WriteIopsSecMaxLength != nil) {
+		return Limits{}, fmt.Errorf("invalid disk throttle policy %q: totalIopsSecMaxLength conflicts with read/write iops max length", name)
+	}
+	if limits.TotalBytesSecMaxLength != nil && (limits.ReadBytesSecMaxLength != nil || limits.WriteBytesSecMaxLength != nil) {
+		return Limits{}, fmt.Errorf("invalid disk throttle policy %q: totalBytesSecMaxLength conflicts with read/write bytes max length", name)
 	}
 	return limits, nil
 }
@@ -147,6 +191,19 @@ func SetThrottleGroups(domainXML []byte, spec *Spec) ([]byte, error) {
 		addLimit(group, "total_bytes_sec", limits.TotalBytesSec)
 		addLimit(group, "read_bytes_sec", limits.ReadBytesSec)
 		addLimit(group, "write_bytes_sec", limits.WriteBytesSec)
+		addLimit(group, "total_iops_sec_max", limits.TotalIopsSecMax)
+		addLimit(group, "read_iops_sec_max", limits.ReadIopsSecMax)
+		addLimit(group, "write_iops_sec_max", limits.WriteIopsSecMax)
+		addLimit(group, "total_bytes_sec_max", limits.TotalBytesSecMax)
+		addLimit(group, "read_bytes_sec_max", limits.ReadBytesSecMax)
+		addLimit(group, "write_bytes_sec_max", limits.WriteBytesSecMax)
+		addLimit(group, "size_iops_sec", limits.SizeIopsSec)
+		addLimit(group, "total_iops_sec_max_length", limits.TotalIopsSecMaxLength)
+		addLimit(group, "read_iops_sec_max_length", limits.ReadIopsSecMaxLength)
+		addLimit(group, "write_iops_sec_max_length", limits.WriteIopsSecMaxLength)
+		addLimit(group, "total_bytes_sec_max_length", limits.TotalBytesSecMaxLength)
+		addLimit(group, "read_bytes_sec_max_length", limits.ReadBytesSecMaxLength)
+		addLimit(group, "write_bytes_sec_max_length", limits.WriteBytesSecMaxLength)
 		groupsEl.AddChild(group)
 	}
 
